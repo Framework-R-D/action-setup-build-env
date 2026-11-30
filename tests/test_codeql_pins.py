@@ -51,15 +51,17 @@ def codeql_references(content: str) -> list[str]:
         for step in job.get("steps", [])
         if isinstance(step, dict)
         and isinstance(step.get("uses"), str)
-        and step["uses"].startswith("github/codeql-action/")
+        and step["uses"].casefold().startswith("github/codeql-action/")
     ]
 
 
 def has_one_immutable_release(references: list[str]) -> bool:
     """Require init, analyze, and every CodeQL reference to share one full SHA."""
-    parsed = [
-        reference.removeprefix("github/codeql-action/").partition("@") for reference in references
-    ]
+    if not all(
+        reference.casefold().startswith("github/codeql-action/") for reference in references
+    ):
+        return False
+    parsed = [reference.split("/", 2)[2].partition("@") for reference in references]
     return (
         {name for name, separator, _ in parsed if separator} >= {"init", "analyze"}
         and all(separator and re.fullmatch(r"[0-9a-f]{40}", sha) for _, separator, sha in parsed)
@@ -92,6 +94,27 @@ class CodeQLPinTests(unittest.TestCase):
           uses: github/codeql-action/ignored@v4
 """
         references = codeql_references(content)
+        self.assertEqual(len(references), 3)
+        self.assertFalse(has_one_immutable_release(references))
+
+    def test_mixed_repository_case_requires_immutable_refs(self) -> None:
+        """Normalize repository matching without overlooking mutable step refs."""
+        sha = "a" * 40
+        content = f"""jobs:
+  scan:
+    steps:
+      - {{uses: GitHub/CodeQL-Action/init@{sha}}}
+      - {{uses: GITHUB/codeql-action/analyze@{sha}}}
+"""
+        references = codeql_references(content)
+        self.assertEqual(len(references), 2)
+        self.assertTrue(has_one_immutable_release(references))
+        references.extend(
+            codeql_references(
+                "jobs:\n  scan:\n    steps:\n"
+                "      - {uses: github/CODEQL-ACTION/upload-sarif@v4}\n"
+            )
+        )
         self.assertEqual(len(references), 3)
         self.assertFalse(has_one_immutable_release(references))
 
