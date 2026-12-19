@@ -21,9 +21,27 @@ class SetupPathsTests(unittest.TestCase):
             self.assertEqual(build, root / "phlex-build")
             self.assertTrue(build.is_dir())
 
+    def test_harmless_relative_spellings_are_normalized(self) -> None:
+        """Dot segments and redundant separators resolve to the same directories."""
+        with tempfile.TemporaryDirectory(prefix="setup-paths-test-") as tmp:
+            root = Path(tmp).resolve()
+            source, build = setup(root, "./phlex-src//", "./phlex-build/")
+
+            self.assertEqual(source, root / "phlex-src")
+            self.assertEqual(build, root / "phlex-build")
+            self.assertTrue(build.is_dir())
+
     def test_bad_paths_do_not_create_build_directory(self) -> None:
         """Reject injected values and overlapping source/build destinations first."""
-        for source in ["x\nspoof=true", "../outside", "/tmp/outside", "build", "build/source"]:
+        for source in [
+            "x\nspoof=true",
+            "../outside",
+            "nested/../outside",
+            "/tmp/outside",
+            "./",
+            "build",
+            "build/source",
+        ]:
             with (
                 self.subTest(source=source),
                 tempfile.TemporaryDirectory(prefix="setup-paths-test-") as tmp,

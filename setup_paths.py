@@ -11,12 +11,15 @@ def contained_path(root: Path, value: str) -> Path:
     if (
         not value
         or Path(value).is_absolute()
-        or any(part in {"", ".", ".."} for part in value.split("/"))
+        or ".." in value.split("/")
         or "\\" in value
         or any(ord(char) < 32 or ord(char) == 127 for char in value)
     ):
         raise ValueError("Expected a nonempty workspace-relative path without traversal")
-    candidate = (root / value).resolve()
+    normalized_value = "/".join(part for part in value.split("/") if part not in {"", "."})
+    if not normalized_value:
+        raise ValueError("Expected a nonempty workspace-relative path without traversal")
+    candidate = (root / normalized_value).resolve()
     if any(ord(char) < 32 or ord(char) == 127 for char in str(candidate)):
         raise ValueError("Resolved path contains control characters")
     if candidate == root or not candidate.is_relative_to(root):
