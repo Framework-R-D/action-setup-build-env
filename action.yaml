@@ -25,15 +25,15 @@ runs:
     - id: setup
       shell: bash
       run: |
-        # Create and export build directory
-        mkdir -p "$GITHUB_WORKSPACE/$BUILD_PATH"
-
-        # Set outputs
-        printf 'source-dir=%s/%s\n' "$GITHUB_WORKSPACE" "$SOURCE_PATH" >> "$GITHUB_OUTPUT"
-        printf 'build-dir=%s/%s\n' "$GITHUB_WORKSPACE" "$BUILD_PATH" >> "$GITHUB_OUTPUT"
-
-        echo "Source directory: $GITHUB_WORKSPACE/$SOURCE_PATH"
-        echo "Build directory: $GITHUB_WORKSPACE/$BUILD_PATH"
+        if ! command -v python3 >/dev/null 2>&1; then
+          echo '::error::Trusted Python 3.12+ is required; install it first or use a runner/container image that provides it.'
+          exit 1
+        fi
+        if ! python3 -c 'import sys; raise SystemExit(sys.version_info < (3, 12))'; then
+          echo '::error::Trusted Python 3.12+ is required; upgrade it first or use a runner/container image that provides it.'
+          exit 1
+        fi
+        python3 "$GITHUB_ACTION_PATH/setup_paths.py"
       env:
         SOURCE_PATH: ${{ inputs.source-path }}
         BUILD_PATH: ${{ inputs.build-path }}
